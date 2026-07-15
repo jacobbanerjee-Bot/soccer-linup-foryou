@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Soccer Tactical Board</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --green-dark: #082f1d;
+      --green: #168343;
+      --panel: #f8fafc;
+      --ink: #0f172a;
+      --gold: #facc15;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: white;
+      background: linear-gradient(135deg, #061e13, #123d25);
+    }
+    #mainPage {
+      width: min(96%, 1400px);
+      margin: 0 auto;
+      padding: 24px 0 40px;
+    }
+    header {
+      padding: 0 0 12px;
+      text-align: center;
+    }
+    h1 { margin: 0 0 5px; font-size: clamp(24px, 4vw, 38px); }
+    .subtitle { margin: 0; opacity: .8; }
+    .toolbar {
+      margin: 8px 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.08);
+      backdrop-filter: blur(8px);
+    }
+    select, .toolbar button, .panel button {
+      border: 0;
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    select { background: white; color: var(--ink); }
+    .toolbar button { background: #e2e8f0; color: var(--ink); }
+    .toolbar button.primary { background: var(--gold); }
+    .toolbar button.danger { background: #ef4444; color: white; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, 310px);
+      align-items: start;
+      gap: 24px;
+      width: 100%;
+    }
+    .board-wrap {
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      justify-content: center;
+    }
+    .field {
+      position: relative;
+      width: 100%;
+      max-width: 940px;
+      aspect-ratio: 620 / 475;
+      height: auto;
+      overflow: hidden;
+      border: 5px solid rgba(255,255,255,.95);
+      border-radius: 14px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 77.5px, rgba(0,0,0,.035) 77.5px 155px),
+        linear-gradient(#1d914b, #14783d);
+      box-shadow: 0 18px 50px rgba(0,0,0,.35);
+      touch-action: none;
+    }
+    .field-line { position: absolute; pointer-events: none; border-color: rgba(255,255,255,.9); }
+    .halfway { left: 0; top: 50%; width: 100%; border-top: 3px solid rgba(255,255,255,.9); }
+    .center-circle { left: 50%; top: 50%; width: 105px; height: 105px; border: 3px solid; border-radius: 50%; transform: translate(-50%,-50%); }
+    .center-dot { left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 50%; background: white; transform: translate(-50%,-50%); }
+    .penalty-box { left: 50%; width: 280px; height: 82px; border: 3px solid; transform: translateX(-50%); }
+    .penalty-top { top: -3px; }
+    .penalty-bottom { bottom: -3px; }
+    .goal-box { left: 50%; width: 125px; height: 32px; border: 3px solid; transform: translateX(-50%); }
+    .goal-top { top: -3px; }
+    .goal-bottom { bottom: -3px; }
+    .player {
+      position: absolute;
+      width: 74px;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      cursor: grab;
+      user-select: none;
+      z-index: 5;
+    }
+    .player.dragging { cursor: grabbing; z-index: 20; }
+    .token {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 4px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      background: #111827;
+      border: 3px solid var(--gold);
+      box-shadow: 0 5px 12px rgba(0,0,0,.4);
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .player input {
+      width: 74px;
+      padding: 5px 4px;
+      border: 0;
+      border-radius: 7px;
+      text-align: center;
+      font-size: 11px;
+      box-shadow: 0 3px 8px rgba(0,0,0,.25);
+    }
+    .panel {
+      width: 100%;
+      min-width: 0;
+      color: var(--ink);
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 14px 35px rgba(0,0,0,.28);
+    }
+    .panel h2 { margin: 0 0 12px; font-size: 21px; }
+    .sub-row { display: flex; gap: 7px; margin-bottom: 9px; }
+    .sub-row input { min-width: 0; flex: 1; padding: 8px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    .remove-sub { width: 34px; background: #ef4444; color: white; }
+    .add-sub { width: 100%; background: #16a34a; color: white; }
+    .hint { margin: 13px 0 0; color: #475569; font-size: 12px; line-height: 1.45; }
+    .info-page {
+      display: none;
+      max-width: 720px;
+      margin: 45px auto;
+      padding: 28px;
+      background: white;
+      color: var(--ink);
+      border-radius: 16px;
+      line-height: 1.65;
+    }
+    .info-page button { padding: 10px 16px; border: 0; border-radius: 9px; background: #15803d; color: white; font-weight: bold; cursor: pointer; }
+    @media (max-width: 900px) {
+      #mainPage { width: min(94%, 760px); padding-top: 18px; }
+      .workspace { grid-template-columns: 1fr; }
+      .panel { max-width: 100%; }
+    }
+    @media (max-width: 560px) {
+      #mainPage { width: 96%; }
+      .toolbar { padding: 10px; }
+      select, .toolbar button { flex: 1 1 135px; }
+      .player { width: 58px; }
+      .token { width: 44px; height: 44px; font-size: 12px; }
+      .player input { width: 58px; font-size: 9px; }
+    }
+    @media print {
+      body { background: white; }
+      header, .toolbar, .panel, .subtitle { display: none !important; }
+      .workspace { padding: 0; }
+      .field { box-shadow: none; margin: 20px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <main id="mainPage">
+    <header>
+      <h1 id="pageTitle">4-3-3 Soccer Lineup</h1>
+      <p class="subtitle">Build, move, save, and export your team.</p>
+    </header>
+
+    <div class="toolbar">
+      <label for="formationSelect"><strong>Formation:</strong></label>
+      <select id="formationSelect">
+        <option>4-3-3</option><option>4-4-2</option><option>4-2-3-1</option>
+        <option>3-5-2</option><option>5-3-2</option><option>3-4-3</option>
+      </select>
+      <button id="resetButton">Reset</button>
+      <button class="primary" id="saveButton">Save Lineup</button>
+      <button id="loadButton">Load Saved</button>
+      <button id="imageButton">Export Image</button>
+      <button id="printButton">Print / PDF</button>
+      <button class="danger" id="clearButton">Clear Names</button>
+    </div>
+
+    <section class="workspace" id="exportArea">
+      <div class="board-wrap">
+        <div class="field" id="field">
+          <div class="field-line halfway"></div>
+          <div class="field-line center-circle"></div>
+          <div class="field-line center-dot"></div>
+          <div class="field-line penalty-box penalty-top"></div>
+          <div class="field-line penalty-box penalty-bottom"></div>
+          <div class="field-line goal-box goal-top"></div>
+          <div class="field-line goal-box goal-bottom"></div>
+        </div>
+      </div>
+
+      <aside class="panel" id="subsPanel">
+        <h2>Substitutes</h2>
+        <div id="subsList"></div>
+        <button class="add-sub" id="addSubButton">+ Add Substitute</button>
+        <p class="hint">Drag a player anywhere on the pitch. The position changes automatically based on the zone. Click the position circle for role information.</p>
+      </aside>
+    </section>
+  </main>
+
+  <section id="infoPage" class="info-page">
+    <h1 id="positionTitle"></h1>
+    <p id="positionText"></p>
+    <button id="backButton">Back to Lineup</button>
+  </section>
+
+  <script>
+    const field = document.getElementById('field');
+    const formationSelect = document.getElementById('formationSelect');
+    const formations = {
+      '4-3-3': [['LW',22,17],['ST',50,13],['RW',78,17],['CM',30,43],['CDM',50,50],['CM',70,43],['LB',15,73],['CB',38,78],['CB',62,78],['RB',85,73],['GK',50,91]],
+      '4-4-2': [['ST',39,15],['ST',61,15],['LM',16,42],['CM',39,47],['CM',61,47],['RM',84,42],['LB',15,73],['CB',38,78],['CB',62,78],['RB',85,73],['GK',50,91]],
+      '4-2-3-1': [['ST',50,12],['LW',22,30],['CAM',50,34],['RW',78,30],['CDM',39,53],['CDM',61,53],['LB',15,74],['CB',38,79],['CB',62,79],['RB',85,74],['GK',50,91]],
+      '3-5-2': [['ST',39,14],['ST',61,14],['LM',12,42],['CM',32,46],['CDM',50,52],['CM',68,46],['RM',88,42],['CB',30,77],['CB',50,81],['CB',70,77],['GK',50,91]],
+      '5-3-2': [['ST',39,14],['ST',61,14],['CM',31,45],['CDM',50,51],['CM',69,45],['LWB',10,69],['CB',30,78],['CB',50,81],['CB',70,78],['RWB',90,69],['GK',50,91]],
+      '3-4-3': [['LW',22,17],['ST',50,13],['RW',78,17],['LM',15,45],['CM',39,49],['CM',61,49],['RM',85,45],['CB',30,78],['CB',50,81],['CB',70,78],['GK',50,91]]
+    };
+
+    const info = {
+      LW:'Left wingers attack from the left, beat defenders, create chances, cross, and score.', RW:'Right wingers attack from the right, create chances, cross, cut inside, and score.',
+      ST:'The striker leads the attack, makes runs, presses defenders, and finishes chances.', CAM:'The attacking midfielder creates chances between midfield and attack.',
+      CM:'Central midfielders connect defense and attack, pass, defend, and control the game.', CDM:'The defensive midfielder protects the back line, wins the ball, and starts attacks.',
+      LM:'The left midfielder supports both attack and defense on the left side.', RM:'The right midfielder supports both attack and defense on the right side.',
+      LB:'The left back defends wide areas and supports attacks with overlaps.', RB:'The right back defends wide areas and supports attacks with overlaps.',
+      LWB:'The left wing back provides width and has major attacking and defensive duties.', RWB:'The right wing back provides width and has major attacking and defensive duties.',
+      CB:'Center backs stop attackers, win headers, block shots, and organize the defense.', GK:'The goalkeeper protects the goal, saves shots, claims crosses, and starts play.'
+    };
+
+    function playerElements() { return [...field.querySelectorAll('.player')]; }
+
+    function createPlayer(position, x, y, name = '') {
+      const player = document.createElement('div');
+      player.className = 'player';
+      player.style.left = x + '%';
+      player.style.top = y + '%';
+      player.innerHTML = `<button class="token" type="button" title="Position information">${position}</button><input maxlength="18" value="${escapeHtml(name)}" placeholder="Player name">`;
+      player.querySelector('.token').addEventListener('click', e => { e.stopPropagation(); showInfo(e.currentTarget.textContent); });
+      makeDraggable(player);
+      field.appendChild(player);
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+    }
+
+    function loadFormation(name, keepNames = false) {
+      const names = keepNames ? playerElements().map(p => p.querySelector('input').value) : [];
+      playerElements().forEach(p => p.remove());
+      formations[name].forEach((p, i) => createPlayer(p[0], p[1], p[2], names[i] || ''));
+      document.getElementById('pageTitle').textContent = `${name} Soccer Lineup`;
+    }
+
+    function makeDraggable(player) {
+      player.addEventListener('pointerdown', event => {
+        if (event.target.tagName === 'INPUT' || event.target.tagName === 'BUTTON') return;
+        event.preventDefault();
+        player.setPointerCapture(event.pointerId);
+        player.classList.add('dragging');
+      });
+      player.addEventListener('pointermove', event => {
+        if (!player.hasPointerCapture(event.pointerId)) return;
+        const r = field.getBoundingClientRect();
+        let x = (event.clientX - r.left) / r.width * 100;
+        let y = (event.clientY - r.top) / r.height * 100;
+        x = Math.max(6, Math.min(94, x));
+        y = Math.max(7, Math.min(93, y));
+        player.style.left = x + '%';
+        player.style.top = y + '%';
+        player.querySelector('.token').textContent = positionFor(x, y);
+      });
+      player.addEventListener('pointerup', event => {
+        if (player.hasPointerCapture(event.pointerId)) player.releasePointerCapture(event.pointerId);
+        player.classList.remove('dragging');
+      });
+    }
+
+    function positionFor(x, y) {
+      if (y >= 86) return 'GK';
+      if (y >= 63) {
+        if (x < 15) return 'LWB';
+        if (x > 85) return 'RWB';
+        if (x < 27) return 'LB';
+        if (x > 73) return 'RB';
+        return 'CB';
+      }
+      if (y >= 34) {
+        if (x < 22) return 'LM';
+        if (x > 78) return 'RM';
+        if (y > 50) return 'CDM';
+        return 'CM';
+      }
+      if (x < 35) return 'LW';
+      if (x > 65) return 'RW';
+      return y > 24 ? 'CAM' : 'ST';
+    }
+
+    function addSub(name = '') {
+      const row = document.createElement('div');
+      row.className = 'sub-row';
+      row.innerHTML = `<input maxlength="18" value="${escapeHtml(name)}" placeholder="Substitute name"><button class="remove-sub" title="Remove">×</button>`;
+      row.querySelector('button').addEventListener('click', () => row.remove());
+      document.getElementById('subsList').appendChild(row);
+    }
+
+    function getLineupData() {
+      return {
+        formation: formationSelect.value,
+        players: playerElements().map(p => ({ position:p.querySelector('.token').textContent, name:p.querySelector('input').value, x:parseFloat(p.style.left), y:parseFloat(p.style.top) })),
+        subs: [...document.querySelectorAll('.sub-row input')].map(i => i.value)
+      };
+    }
+
+    function saveLineup() {
+      localStorage.setItem('soccerLineupBuilder', JSON.stringify(getLineupData()));
+      alert('Lineup saved on this browser.');
+    }
+
+    function loadSaved() {
+      const raw = localStorage.getItem('soccerLineupBuilder');
+      if (!raw) return alert('No saved lineup was found.');
+      const data = JSON.parse(raw);
+      formationSelect.value = data.formation || '4-3-3';
+      playerElements().forEach(p => p.remove());
+      data.players.forEach(p => createPlayer(p.position, p.x, p.y, p.name));
+      document.getElementById('subsList').innerHTML = '';
+      (data.subs || []).forEach(addSub);
+      document.getElementById('pageTitle').textContent = `${formationSelect.value} Soccer Lineup`;
+    }
+
+    function showInfo(position) {
+      document.getElementById('mainPage').style.display = 'none';
+      document.getElementById('infoPage').style.display = 'block';
+      document.getElementById('positionTitle').textContent = position;
+      document.getElementById('positionText').textContent = info[position] || 'This role changes based on where the player is placed on the field.';
+    }
+
+    async function exportImage() {
+      const target = document.getElementById('exportArea');
+      const clone = target.cloneNode(true);
+      clone.querySelectorAll('input').forEach((input, i) => input.setAttribute('value', target.querySelectorAll('input')[i].value));
+      const style = document.querySelector('style').textContent;
+      const width = target.scrollWidth;
+      const height = target.scrollHeight;
+      const html = new XMLSerializer().serializeToString(clone);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${style}</style>${html}</div></foreignObject></svg>`;
+      const blob = new Blob([svg], {type:'image/svg+xml;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width * 2; canvas.height = height * 2;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(2,2); ctx.drawImage(image,0,0);
+        URL.revokeObjectURL(url);
+        const link = document.createElement('a');
+        link.download = 'soccer-lineup.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      };
+      image.onerror = () => { URL.revokeObjectURL(url); alert('Image export was blocked by this browser. Try Print / PDF instead.'); };
+      image.src = url;
+    }
+
+    formationSelect.addEventListener('change', () => loadFormation(formationSelect.value, true));
+    document.getElementById('resetButton').addEventListener('click', () => loadFormation(formationSelect.value));
+    document.getElementById('saveButton').addEventListener('click', saveLineup);
+    document.getElementById('loadButton').addEventListener('click', loadSaved);
+    document.getElementById('imageButton').addEventListener('click', exportImage);
+    document.getElementById('printButton').addEventListener('click', () => window.print());
+    document.getElementById('clearButton').addEventListener('click', () => document.querySelectorAll('input').forEach(i => i.value = ''));
+    document.getElementById('addSubButton').addEventListener('click', () => addSub());
+    document.getElementById('backButton').addEventListener('click', () => { document.getElementById('mainPage').style.display='block'; document.getElementById('infoPage').style.display='none'; });
+
+    loadFormation('4-3-3');
+    for (let i = 0; i < 6; i++) addSub();
+  </script>
+</body>
+</html>
